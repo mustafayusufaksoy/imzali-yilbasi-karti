@@ -222,6 +222,27 @@
     a.id = "wallet";
     a.style.cssText = "display:inline-flex;align-items:center;gap:8px;padding:9px 16px;border-radius:10px;background:#000;color:#fff;border:1px solid #a6a6a6;font:600 14px/1 -apple-system,system-ui,sans-serif;text-decoration:none;box-shadow:0 4px 18px rgba(0,0,0,.35)";
     a.innerHTML = '<svg width="22" height="16" viewBox="0 0 22 16" aria-hidden="true"><rect x="1" y="1" width="20" height="14" rx="3" fill="#fff"/><rect x="1" y="3" width="20" height="3" fill="#ff9f0a"/><rect x="1" y="6" width="20" height="3" fill="#34c759"/><rect x="1" y="9" width="20" height="3" fill="#0a84ff"/></svg><span>Apple Cüzdan\u2019a ekle</span>';
+    // Instagram/Facebook/TikTok gibi uygulama içi tarayıcılar .pkpass açamıyor (Wallet yalnız
+    // Safari'de). iOS'ta x-safari- öneki bağlantıyı Safari'de açar; olmazsa kısa yol tarifi çıkar.
+    if (/Instagram|FBAN|FBAV|FB_IAB|TikTok|musical_ly|Twitter|LinkedInApp|Snapchat/i.test(navigator.userAgent) && /iPhone|iPad/.test(navigator.userAgent)) {
+      a.href = "x-safari-" + location.origin + "/yilbasi.pkpass";
+      a.addEventListener("click", () => {
+        setTimeout(() => {
+          if (document.hidden) return;
+          let t = document.getElementById("wallet-ipucu");
+          if (!t) {
+            t = document.createElement("div");
+            t.id = "wallet-ipucu";
+            t.setAttribute("role", "status");
+            t.style.cssText = "position:fixed;left:50%;bottom:calc(env(safe-area-inset-bottom,0px) + 150px);transform:translateX(-50%);z-index:20;width:min(320px,calc(100vw - 32px));padding:12px 14px;border-radius:12px;background:rgba(25,22,48,.95);border:1px solid #3a3566;color:#f6ead0;font:500 14px/1.4 'Josefin Sans',system-ui,sans-serif;text-align:center;box-shadow:0 6px 24px rgba(0,0,0,.45)";
+            t.textContent = "Cüzdan bileti yalnız Safari'de eklenebiliyor. Sağ üstteki ••• menüsünden \u201cDış tarayıcıda aç\u201d de, sonra bu düğmeye tekrar bas.";
+            document.body.appendChild(t);
+            t.addEventListener("click", () => t.remove());
+          }
+          clearTimeout(t._k); t._k = setTimeout(() => t.remove(), 9000);
+        }, 1200);
+      });
+    }
     dock.insertBefore(a, btns);
     const top = document.getElementById("top");
     const sync = () => { a.hidden = top.classList.contains("signing"); a.style.display = a.hidden ? "none" : "inline-flex"; };
