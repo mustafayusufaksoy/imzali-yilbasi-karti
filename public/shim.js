@@ -243,6 +243,29 @@
         }, 1200);
       });
     }
+    // Basınca belli olsun: basılı hâl, sonra bilet gelene kadar dönen halka + "Hazırlanıyor…".
+    if (!document.getElementById("wallet-stil")) {
+      const st = document.createElement("style");
+      st.id = "wallet-stil";
+      st.textContent = "#wallet{transition:transform .12s,filter .12s,opacity .2s;-webkit-tap-highlight-color:transparent;cursor:pointer}" +
+        "#wallet:hover{filter:brightness(1.25)}#wallet:active{transform:scale(.95);filter:brightness(1.4)}" +
+        "#wallet[aria-busy=true]{opacity:.85;pointer-events:none}" +
+        "#wallet .yukle{width:16px;height:16px;border-radius:50%;border:2px solid rgba(255,255,255,.3);border-top-color:#fff;animation:wdon .7s linear infinite}" +
+        "@keyframes wdon{to{transform:rotate(360deg)}}";
+      document.head.appendChild(st);
+    }
+    const etiket = a.innerHTML;
+    let bekle = null;
+    const bitir = () => { clearTimeout(bekle); bekle = null; a.removeAttribute("aria-busy"); a.innerHTML = etiket; };
+    a.addEventListener("click", () => {
+      if (bekle) return;
+      a.setAttribute("aria-busy", "true");
+      a.innerHTML = '<span class="yukle" aria-hidden="true"></span><span>Bilet hazırlanıyor\u2026</span>';
+      bekle = setTimeout(bitir, 4000);
+    });
+    // Cüzdan ekranı açılıp kapanınca (sayfa gizlenip geri gelince) düğme eski hâline döner.
+    document.addEventListener("visibilitychange", () => { if (!document.hidden && bekle) setTimeout(bitir, 300); });
+    addEventListener("pageshow", () => bekle && bitir());
     dock.insertBefore(a, btns);
     const top = document.getElementById("top");
     const sync = () => { a.hidden = top.classList.contains("signing"); a.style.display = a.hidden ? "none" : "inline-flex"; };
