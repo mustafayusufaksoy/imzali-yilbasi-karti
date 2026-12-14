@@ -29,10 +29,12 @@ Aralık 2026'da Chrome (macOS, masaüstü ve telefon görünümü) ve Ubuntu sun
 |---|---|
 | 3D açılır kart, kapanıp açılma animasyonu | ✅ çalışıyor |
 | Parmakla çizerek ya da yazarak not bırakma, notu taşıma/döndürme | ✅ çalışıyor |
-| Notlar açılış anına kadar gizli (sunucu göndermez, tarayıcıdan da okunamaz) | ✅ çalışıyor, testli |
+| Notlar açılış anına kadar gizli (sunucu göndermez, tarayıcıdan da okunamaz); kâğıtta yerlerinde "✉ Mühürlü not" etiketi görünür | ✅ çalışıyor, testli |
 | Not başına "herkes görsün / yalnız kart sahibi görsün" | ✅ çalışıyor, testli |
 | Her imzada ağacın altına hediye (kart açıkken canlı) | ✅ çalışıyor (en çok 24) |
 | Türkçe arayüz | ✅ çalışıyor |
+| Parmakla sağa sola çevirme (iPhone'da "Hareketi Azalt" açıkken de) | ✅ çalışıyor |
+| Müzik kutusu "Jingle Bells" (tarayıcıda sentez, ses dosyası yok; üstteki düğmeyle kapanır) | ✅ çalışıyor |
 | Apple Cüzdan bileti (yılbaşı gecesi kilit ekranında çıkar, QR kartı açar) | ✅ iPhone'da eklendi; isteğe bağlı, [Apple sertifikası ister](#-apple-cüzdan-bileti-isteğe-bağlı) |
 | Gerçek telefonda akıcılık (iPhone / Android) | ❓ ölçülmedi, [cihaz raporu](https://github.com/mustafayusufaksoy/imzali-yilbasi-karti/issues/new?template=cihaz-raporu.yml) bekliyorum |
 | Notun üstünde imzalayanın adı | ❌ yok, giriş sistemi olmadığı için "Biri" yazar |
@@ -71,8 +73,9 @@ Kart Claude'dan derlenmiş tek bir `app.js` olarak çıktı, kaynak dosyaları y
 | `scripts/yilbasi-metinleri.py` | kapak, afiş, bilet metinleri |
 | `scripts/turkce-arayuz.py` | düğme, ipucu, durum metinleri |
 | `scripts/turkce-sayfa.py` | `index.html` metinleri |
-| `scripts/telefon-performans.py` | telefonda çözünürlük en çok 2x (orijinali 3x'e çıkıyordu) |
-| `scripts/sahne-yilbasi.py` | pasta → çam ağacı, imza başına hediye, kod yazan kedi |
+| `scripts/telefon-performans.py` | telefonda çözünürlük en çok 2x, kâğıt parçaları %72 çözünürlükle (açılış ~%25 kısa) |
+| `scripts/surukleme.py` | "Hareketi Azalt" açıkken sürükleyince sahne yeniden çizilir |
+| `scripts/sahne-yilbasi.py` | pasta → çam ağacı, imza başına hediye, kod yazan kedi, ayıcığın sopasında bayrak, kamp çadırı ve ateşi |
 | `scripts/surum-damgala.sh` | `app.js?v=<özet>`: telefon eski kopyayı önbellekte tutmaz |
 
 Her yama, aradığı metni tam bir kez bulamazsa dosyaya hiç yazmaz. `public/` dosyalarını elle düzenleme; yamayı düzenleyip `hazirla.sh`'ı çalıştır. CI, `public/`'in yamalardan birebir üretildiğini kontrol eder.

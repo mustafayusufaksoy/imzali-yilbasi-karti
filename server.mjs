@@ -172,6 +172,25 @@ function canSee(key, doc, viewer, admin) {
   return !doc.priv || admin;
 }
 
+// Göremediği notun yerine kâğıtta mühürlü bir etiket: yalnız yeri, açısı, rengi ve
+// yazı tipi gider; metin, çizim ve yazanın kimliği gitmez. Kart boş görünmesin diye.
+function stubDoc(key, doc) {
+  const items = Array.isArray(doc.data?.items) ? doc.data.items : [];
+  const it = items.find((x) => x && x.k === "t") || items[0] || {};
+  const num = (v, lo, hi, d) => (Number.isFinite(+v) ? Math.min(hi, Math.max(lo, +v)) : d);
+  return {
+    id: sha("muhur:" + key).slice(0, 24),
+    rev: doc.rev,
+    muhur: true,
+    data: { v: 1, items: [{
+      i: "m" + sha(key).slice(0, 7), k: "t",
+      x: num(it.x, 0, 2000, 1000), y: num(it.y, 0, 900, 440), s: num(it.s, 1.25, 1.6, 1.25), r: num(it.r, -.3, .3, 0),
+      z: 0, g: 0, t: sealed() ? "\u2709 Mühürlü not" : "\u2709 Özel not",
+      f: num(it.f, 0, 30, 0) | 0, c: num(it.c, 0, 30, 0) | 0, w: 0,
+    }] },
+  };
+}
+
 const noteCount = () => Object.keys(store.docs).filter((k) => k.startsWith("notes/")).length;
 
 // Bilet güncelleme servisi (wallet-servis.mjs): hediye sayısı ya da mühür değişince iPhone'lara haber verir.
@@ -193,9 +212,9 @@ async function handleApi(req, res, url) {
     const version = `${store.version}${isSealed ? "s" : "o"}`;
     if (url.searchParams.get("v") === version) return send(res, 200, { same: true });
     const all = Object.entries(store.docs).filter(([k]) => k.startsWith("notes/"));
-    const docs = all
-      .filter(([k, d]) => canSee(k, d, verified, a.admin))
-      .map(([k, d]) => ({ id: k.slice(6), rev: d.rev, data: d.data, ...(k === `notes/${verified}` ? { private: !!d.priv } : {}) }));
+    const docs = all.map(([k, d]) => canSee(k, d, verified, a.admin)
+      ? { id: k.slice(6), rev: d.rev, data: d.data, ...(k === `notes/${verified}` ? { private: !!d.priv } : {}) }
+      : stubDoc(k, d));
     return send(res, 200, { version, docs, sealed: isSealed, revealAt: REVEAL_AT, total: all.length });
   }
 

@@ -47,16 +47,23 @@ test("yılbaşından önce herkes yalnız kendi notunu görür", async () => {
   assert.equal((await put(`notes/${B.uid}`, B, { items: [{ t: "B notu" }] })).status, 200);
   const anon = await coll(null);
   assert.equal(anon.sealed, true);
-  assert.equal(anon.docs.length, 0);
+  assert.equal(anon.docs.filter((d) => !d.muhur).length, 0);
   assert.equal(anon.total, 2);
+  // başkasının notu kâğıtta mühürlü etiket olarak görünür: metni ve yazanın kimliği gitmez
+  const metin = JSON.stringify(anon);
+  assert.equal(anon.docs.filter((d) => d.muhur).length, 2);
+  assert.ok(!metin.includes("B notu") && !metin.includes(B.uid) && !metin.includes(A.uid), "mühürlü yanıtta not sızdı");
+  assert.ok(anon.docs.every((d) => d.data.items.length === 1 && d.data.items[0].t.includes("Mühürlü")));
   const a = await coll(A);
-  assert.deepEqual(a.docs.map((d) => d.id), [A.uid]);
+  assert.deepEqual(a.docs.filter((d) => !d.muhur).map((d) => d.id), [A.uid]);
+  assert.equal(a.docs.filter((d) => d.muhur).length, 1);
   // başkasının notu doc yoluyla da okunamaz, yönetici de okuyamaz
   const r = await fetch(`${base}/api/doc?path=notes/${B.uid}`, { headers: h(A, { "x-admin": "admintoken" }) }).then((x) => x.json());
   assert.equal(r.data, null);
   // uid'yi bilip yanlış key gönderen kendi notu sanılmaz
   const thief = await coll({ uid: B.uid, key: "z".repeat(48) });
-  assert.equal(thief.docs.length, 0);
+  assert.equal(thief.docs.filter((d) => !d.muhur).length, 0);
+  assert.ok(!JSON.stringify(thief).includes("B notu"));
 });
 
 test("yılbaşında mühür açılır, sürüm değişir", async () => {
@@ -84,6 +91,9 @@ test("özel notu yılbaşından sonra yalnız yönetici ve yazan görür", async
   process.env.NOW_OVERRIDE = OPEN;
   const other = await coll(A);
   assert.equal(other.docs.some((d) => d.id === C.uid), false);
+  // yılbaşından sonra da özel not başkasına yalnız "Özel not" etiketi olarak gider
+  assert.ok(!JSON.stringify(other).includes("gizli"));
+  assert.equal(other.docs.filter((d) => d.muhur).map((d) => d.data.items[0].t).join(), "\u2709 Özel not");
   assert.equal(other.total, 3);
   const doc = await fetch(`${base}/api/doc?path=notes/${C.uid}`, { headers: h(A) }).then((r) => r.json());
   assert.equal(doc.data, null);

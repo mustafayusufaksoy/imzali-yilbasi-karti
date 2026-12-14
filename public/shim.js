@@ -132,7 +132,7 @@
       document.body.appendChild(sealEl);
     }
     if (j.revealAt) revealText = fmtReveal(j.revealAt);
-    const others = Math.max(0, j.total - j.docs.length);
+    const others = j.docs.filter((d) => d.muhur).length;
     sealEl.textContent = `Notların açılışı: ${revealText}` + (others ? ` · ${others} gizli not` : "");
     sealEl.hidden = false;
   }
