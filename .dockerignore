@@ -1,0 +1,10 @@
+data
+.env
+.git
+.github
+.yerel
+scripts
+kaynak
+assets
+node_modules
+*.md

@@ -1,0 +1,8 @@
+blank_issues_enabled: true
+contact_links:
+  - name: Güvenlik açığı / Security vulnerability
+    url: https://github.com/mustafayusufaksoy/imzali-yilbasi-karti/security/advisories/new
+    about: Güvenlik sorunlarını herkese açık issue yerine buradan özel olarak bildir.
+  - name: three.js hataları / three.js bugs
+    url: https://github.com/mrdoob/three.js/issues
+    about: 3D motorun kendisindeki hatalar için upstream projeye yaz.

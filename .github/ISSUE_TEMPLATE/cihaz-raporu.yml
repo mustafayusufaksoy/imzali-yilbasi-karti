@@ -1,0 +1,43 @@
+name: Cihaz raporu / Device report
+description: Kartı kendi telefonunda açtın; akıcı mıydı?
+labels: [device-report]
+body:
+  - type: input
+    id: cihaz
+    attributes:
+      label: Telefon / Phone
+      placeholder: "ör. Samsung Galaxy A15, Android 15"
+    validations:
+      required: true
+  - type: input
+    id: tarayici
+    attributes:
+      label: Tarayıcı / Browser
+      placeholder: "ör. Chrome 143, Safari"
+    validations:
+      required: true
+  - type: dropdown
+    id: akicilik
+    attributes:
+      label: Kart açılırken akıcılık / Smoothness while opening
+      options:
+        - Akıcı / Smooth
+        - Ara ara takıldı / Occasional stutter
+        - Sürekli takıldı / Constant stutter
+        - Açılmadı / Did not open
+    validations:
+      required: true
+  - type: checkboxes
+    id: sonuc
+    attributes:
+      label: Neler çalıştı? / What worked?
+      options:
+        - label: Parmakla çizmek / Drawing with a finger
+        - label: Yazarak not bırakmak / Typing a note
+        - label: Notu taşımak, döndürmek / Moving and rotating a note
+        - label: Hediyelerin belirmesi / Gifts appearing
+  - type: textarea
+    id: notlar
+    attributes:
+      label: Notlar / Notes
+      description: Yükleme süresi, ısınma, pil, gözüne çarpan her şey

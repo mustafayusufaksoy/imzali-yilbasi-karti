@@ -1,0 +1,15 @@
+{
+  "name": "imzali-yilbasi-karti",
+  "version": "0.1.0",
+  "description": "Grubun birlikte imzaladığı 3D açılır yılbaşı kartı; notlar yılbaşına kadar gizli",
+  "license": "MIT",
+  "private": true,
+  "type": "module",
+  "engines": { "node": ">=22" },
+  "scripts": {
+    "start": "node server.mjs",
+    "test": "node --test scripts/test-*.mjs",
+    "hazirla": "./scripts/hazirla.sh",
+    "gorseller": "node scripts/ekran-goruntusu.mjs http://localhost:3000"
+  }
+}

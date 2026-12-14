@@ -1,0 +1,34 @@
+name: Hata bildirimi / Bug report
+description: Kart açılmıyor, not kaydedilmiyor ya da bir şey yanlış çalışıyor
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Önce README'deki **Sorun giderme** tablosuna bak. `ADMIN_TOKEN`, sunucu adresi ve başkalarının notlarını **paylaşma**.
+        Check the troubleshooting table in the README first. Never share your ADMIN_TOKEN, server address or other people's notes.
+  - type: textarea
+    id: sorun
+    attributes:
+      label: Ne oldu? / What happened?
+      description: Ne bekliyordun, ne oldu? (ör. "not kaydedilmiyor", "kart açılmıyor", "yılbaşı geçti notlar açılmadı")
+    validations:
+      required: true
+  - type: input
+    id: cihaz
+    attributes:
+      label: Cihaz ve tarayıcı / Device and browser
+      placeholder: "ör. iPhone 13, iOS 26, Safari"
+    validations:
+      required: true
+  - type: input
+    id: kurulum
+    attributes:
+      label: Kurulum / Setup
+      placeholder: "ör. Docker, Ubuntu 24.04, Caddy önünde; ya da npm start, Node 22"
+  - type: textarea
+    id: kayit
+    attributes:
+      label: Kayıtlar / Logs
+      description: "Tarayıcı konsolundaki hatalar ya da `docker compose logs --tail 50` çıktısı"
+      render: text

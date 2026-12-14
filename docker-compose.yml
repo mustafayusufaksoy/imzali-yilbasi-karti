@@ -1,0 +1,11 @@
+services:
+  e-kart:
+    build: .
+    container_name: e-kart
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:3510:3000"
+    env_file:
+      - .env
+    volumes:
+      - ./data:/app/data

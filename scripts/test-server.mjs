@@ -1,0 +1,115 @@
+import { test, before, after } from "node:test";
+import assert from "node:assert/strict";
+import fs from "node:fs";
+import os from "node:os";
+import path from "node:path";
+
+const dir = fs.mkdtempSync(path.join(os.tmpdir(), "ekart-"));
+process.env.DATA_DIR = dir;
+process.env.ADMIN_TOKEN = "admintoken";
+const { server } = await import("../server.mjs");
+let base;
+before(() => new Promise((r) => server.listen(0, () => { base = `http://127.0.0.1:${server.address().port}`; r(); })));
+after(async () => { server.close(); await new Promise((r) => setTimeout(r, 400)); fs.rmSync(dir, { recursive: true, force: true }); });
+
+const A = { uid: "a".repeat(24), key: "k".repeat(48) };
+const B = { uid: "b".repeat(24), key: "q".repeat(48) };
+const h = (s, extra = {}) => ({ "x-uid": s.uid, "x-key": s.key, "content-type": "application/json", ...extra });
+const put = (p, s, body, extra) => fetch(`${base}/api/doc?path=${encodeURIComponent(p)}`, { method: "PUT", headers: h(s, extra), body: JSON.stringify(body) });
+
+test("varsayılan tasarım doğum günü", async () => {
+  const j = await (await fetch(`${base}/api/doc?path=card/config`)).json();
+  assert.equal(j.data.design, "birthday");
+});
+
+test("kendi notunu yazar, başkasınınkini yazamaz", async () => {
+  assert.equal((await put(`notes/${A.uid}`, A, { items: [{ t: "selam" }] })).status, 200);
+  assert.equal((await put(`notes/${A.uid}`, B, { items: [] })).status, 403);
+});
+
+test("uid çalınırsa farklı key reddedilir", async () => {
+  const thief = { uid: A.uid, key: "z".repeat(48) };
+  assert.equal((await put(`notes/${A.uid}`, thief, { items: [] })).status, 401);
+});
+
+test("tasarımı yalnız admin değiştirir", async () => {
+  assert.equal((await put("card/config", A, { design: "farewell" })).status, 403);
+  assert.equal((await put("card/config", A, { design: "farewell" }, { "x-admin": "admintoken" })).status, 200);
+  assert.equal((await put("card/config", A, { design: "x" }, { "x-admin": "admintoken" })).status, 400);
+});
+
+const coll = (s, v = "-1") => fetch(`${base}/api/collection?name=notes&v=${v}`, { headers: s ? h(s) : {} }).then((r) => r.json());
+const SEALED = String(Date.parse("2026-12-31T23:59:00+03:00"));
+const OPEN = String(Date.parse("2027-01-01T00:00:01+03:00"));
+
+test("yılbaşından önce herkes yalnız kendi notunu görür", async () => {
+  process.env.NOW_OVERRIDE = SEALED;
+  assert.equal((await put(`notes/${B.uid}`, B, { items: [{ t: "B notu" }] })).status, 200);
+  const anon = await coll(null);
+  assert.equal(anon.sealed, true);
+  assert.equal(anon.docs.length, 0);
+  assert.equal(anon.total, 2);
+  const a = await coll(A);
+  assert.deepEqual(a.docs.map((d) => d.id), [A.uid]);
+  // başkasının notu doc yoluyla da okunamaz, yönetici de okuyamaz
+  const r = await fetch(`${base}/api/doc?path=notes/${B.uid}`, { headers: h(A, { "x-admin": "admintoken" }) }).then((x) => x.json());
+  assert.equal(r.data, null);
+  // uid'yi bilip yanlış key gönderen kendi notu sanılmaz
+  const thief = await coll({ uid: B.uid, key: "z".repeat(48) });
+  assert.equal(thief.docs.length, 0);
+});
+
+test("yılbaşında mühür açılır, sürüm değişir", async () => {
+  process.env.NOW_OVERRIDE = SEALED;
+  const before = await coll(A);
+  process.env.NOW_OVERRIDE = OPEN;
+  const after = await coll(A, before.version);
+  assert.notEqual(after.same, true);
+  assert.equal(after.sealed, false);
+  assert.equal(after.docs.length, 2);
+  const again = await coll(null, after.version);
+  assert.equal(again.same, true);
+  const r = await fetch(`${base}/api/doc?path=notes/${B.uid}`).then((x) => x.json());
+  assert.equal(r.data.items[0].t, "B notu");
+  process.env.NOW_OVERRIDE = SEALED;
+});
+
+const C = { uid: "c".repeat(24), key: "w".repeat(48) };
+test("özel notu yılbaşından sonra yalnız yönetici ve yazan görür", async () => {
+  process.env.NOW_OVERRIDE = SEALED;
+  assert.equal((await put(`notes/${C.uid}`, C, { items: [{ t: "gizli" }], private: true })).status, 200);
+  // yılbaşından önce yönetici de göremez
+  const admBefore = await coll(A, "-1").then(() => fetch(`${base}/api/collection?name=notes&v=-1`, { headers: h(A, { "x-admin": "admintoken" }) }).then((r) => r.json()));
+  assert.equal(admBefore.docs.some((d) => d.id === C.uid), false);
+  process.env.NOW_OVERRIDE = OPEN;
+  const other = await coll(A);
+  assert.equal(other.docs.some((d) => d.id === C.uid), false);
+  assert.equal(other.total, 3);
+  const doc = await fetch(`${base}/api/doc?path=notes/${C.uid}`, { headers: h(A) }).then((r) => r.json());
+  assert.equal(doc.data, null);
+  const adm = await fetch(`${base}/api/collection?name=notes&v=-1`, { headers: h(A, { "x-admin": "admintoken" }) }).then((r) => r.json());
+  assert.equal(adm.docs.find((d) => d.id === C.uid).data.items[0].t, "gizli");
+  const self = await coll(C);
+  assert.equal(self.docs.find((d) => d.id === C.uid).private, true);
+  // notu düzenlemek (private alanı göndermeden) özel kalmasını bozmaz
+  await put(`notes/${C.uid}`, C, { items: [{ t: "gizli 2" }] });
+  assert.equal((await coll(A)).docs.some((d) => d.id === C.uid), false);
+  // açığa çevirince herkes görür, sürüm değişir
+  const v0 = (await coll(A)).version;
+  const r = await fetch(`${base}/api/visibility`, { method: "PUT", headers: h(C), body: JSON.stringify({ private: false }) });
+  assert.equal(r.status, 200);
+  const after = await coll(A, v0);
+  assert.equal(after.docs.some((d) => d.id === C.uid), true);
+  process.env.NOW_OVERRIDE = SEALED;
+});
+
+test("admin başkasının notunu silebilir", async () => {
+  const r = await fetch(`${base}/api/doc?path=notes/${A.uid}`, { method: "DELETE", headers: h(B, { "x-admin": "admintoken" }) });
+  assert.equal(r.status, 200);
+  assert.equal((await (await fetch(`${base}/health`)).json()).notes, 2);
+});
+
+test("dizin dışı dosya verilmez", async () => {
+  const r = await fetch(`${base}/..%2fserver.mjs`);
+  assert.equal(r.status, 404);
+});
