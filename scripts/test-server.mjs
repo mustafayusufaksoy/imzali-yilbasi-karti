@@ -119,3 +119,22 @@ test("wallet sertifikası yokken bilet ucu 404, /api/me wallet:false", async () 
   assert.equal(me.wallet, false);
   assert.equal((await fetch(base + "/yilbasi.pkpass")).status, 404);
 });
+
+test("kapanma sinyalinde bekleyen not diske yazılır", async () => {
+  const { spawn } = await import("node:child_process");
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), "ekart-sig-"));
+  const port = 30000 + Math.floor(Math.random() * 20000);
+  const child = spawn(process.execPath, [path.join(path.dirname(new URL(import.meta.url).pathname), "..", "server.mjs")],
+    { env: { ...process.env, PORT: String(port), DATA_DIR: dir }, stdio: "ignore" });
+  const u = `http://127.0.0.1:${port}`;
+  for (let i = 0; i < 50; i++) { try { await fetch(u + "/health"); break; } catch { await new Promise((r) => setTimeout(r, 100)); } }
+  const s = { uid: "ab".repeat(16), key: "k".repeat(40) };
+  const r = await fetch(`${u}/api/doc?path=notes/${s.uid}`, { method: "PUT",
+    headers: { "x-uid": s.uid, "x-key": s.key, "content-type": "application/json" }, body: JSON.stringify({ items: [{ t: "son not" }] }) });
+  assert.equal(r.status, 200);
+  child.kill("SIGTERM"); // 200 ms dolmadan
+  await new Promise((r) => child.once("exit", r));
+  const saved = JSON.parse(fs.readFileSync(path.join(dir, "store.json"), "utf8"));
+  assert.ok(saved.docs[`notes/${s.uid}`], "not diske yazılmamış");
+  fs.rmSync(dir, { recursive: true, force: true });
+});

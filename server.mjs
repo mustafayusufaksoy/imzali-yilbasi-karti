@@ -74,14 +74,22 @@ if (!store.docs["card/config"]) {
   store.docs["card/config"] = { rev: 1, data: { design: DEFAULT_DESIGN, at: Date.now() } };
 }
 
-let saveTimer = null;
-function save() {
+// Yazmalar 200 ms içinde toplanıp tek seferde diske gider (zamanlayıcı ertelenmez, sürekli
+// yazmada da en geç 200 ms). Kapanma sinyalinde bekleyen kayıt hemen yazılır: deploy ya da
+// yeniden başlatma son notu kaybettirmesin.
+let saveTimer = null, dirty = false;
+export function flush() {
   clearTimeout(saveTimer);
-  saveTimer = setTimeout(() => {
-    const tmp = STORE_FILE + ".tmp";
-    fs.writeFileSync(tmp, JSON.stringify(store));
-    fs.renameSync(tmp, STORE_FILE);
-  }, 200);
+  saveTimer = null;
+  if (!dirty) return;
+  dirty = false;
+  const tmp = STORE_FILE + ".tmp";
+  fs.writeFileSync(tmp, JSON.stringify(store));
+  fs.renameSync(tmp, STORE_FILE);
+}
+function save() {
+  dirty = true;
+  saveTimer ||= setTimeout(flush, 200);
 }
 save();
 
@@ -272,4 +280,5 @@ export const server = http.createServer(async (req, res) => {
 
 if (process.argv[1] === fileURLToPath(import.meta.url)) {
   server.listen(PORT, () => console.log(`e-kart http://0.0.0.0:${PORT} (veri: ${STORE_FILE})`));
+  for (const sig of ["SIGTERM", "SIGINT"]) process.on(sig, () => { flush(); process.exit(0); });
 }
