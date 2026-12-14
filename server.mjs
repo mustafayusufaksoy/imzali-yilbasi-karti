@@ -5,7 +5,8 @@ import fs from "node:fs";
 import path from "node:path";
 import crypto from "node:crypto";
 import { fileURLToPath } from "node:url";
-import { walletConfig, buildPass } from "./wallet.mjs";
+import { walletConfig, buildPass, passJson } from "./wallet.mjs";
+import { createWalletService, apnsPusher } from "./wallet-servis.mjs";
 
 const ROOT = path.dirname(fileURLToPath(import.meta.url));
 const PUBLIC = path.join(ROOT, "public");
@@ -40,16 +41,26 @@ function cardUrl(req) {
   if (!/^[a-z0-9.:\-\[\]]+$/i.test(host) || !/^https?$/.test(proto)) return null;
   return `${proto}://${host}/`;
 }
+const walletState = () => ({ hediye: noteCount(), acik: !sealed() });
+// Güncellenen bilet: Apple yalnız https adreslere bağlanır, http'de bilet durağan kalır.
+function passFor(req, state) {
+  const url = cardUrl(req);
+  if (!url) return null;
+  const opts = { url, revealAt: REVEAL_AT, timeZone: process.env.SAAT_DILIMI || "Europe/Istanbul", ...state };
+  if (walletSvc && url.startsWith("https://")) Object.assign(opts, { webServiceURL: url + "wallet", authenticationToken: walletSvc.token });
+  const key = url + JSON.stringify(state);
+  let buf = passCache.get(key);
+  if (!buf) {
+    buf = buildPass(wallet, path.join(ROOT, "wallet"), opts);
+    if (passCache.size > 20) passCache.clear();
+    passCache.set(key, buf);
+  }
+  return buf;
+}
 function servePass(req, res) {
   if (!wallet) return err(res, 404, "not_found");
-  const url = cardUrl(req);
-  if (!url) return err(res, 400, "invalid_argument");
-  let buf = passCache.get(url);
-  if (!buf) {
-    buf = buildPass(wallet, path.join(ROOT, "wallet"), { url, revealAt: REVEAL_AT, timeZone: process.env.SAAT_DILIMI || "Europe/Istanbul" });
-    if (passCache.size > 20) passCache.clear();
-    passCache.set(url, buf);
-  }
+  const buf = passFor(req, walletState());
+  if (!buf) return err(res, 400, "invalid_argument");
   res.writeHead(200, {
     "content-type": "application/vnd.apple.pkpass",
     "content-disposition": 'attachment; filename="yilbasi.pkpass"',
@@ -163,6 +174,12 @@ function canSee(key, doc, viewer, admin) {
 
 const noteCount = () => Object.keys(store.docs).filter((k) => k.startsWith("notes/")).length;
 
+// Bilet güncelleme servisi (wallet-servis.mjs): hediye sayısı ya da mühür değişince iPhone'lara haber verir.
+export const walletSvc = wallet && createWalletService({
+  cfg: wallet, dataDir: DATA_DIR, serial: passJson(wallet, { url: "", revealAt: REVEAL_AT }).serialNumber,
+  state: walletState, pass: (req, state) => passFor(req, state), push: apnsPusher(wallet),
+});
+
 async function handleApi(req, res, url) {
   const a = auth(req);
   // Oturumu doğrulanmış (key'i kayıtlı özetle eşleşen) kullanıcı
@@ -269,6 +286,7 @@ export const server = http.createServer(async (req, res) => {
   try {
     if (url.pathname === "/health") return send(res, 200, { ok: true, notes: noteCount(), sealed: sealed() });
     if (url.pathname.startsWith("/api/")) return await handleApi(req, res, url);
+    if (walletSvc && await walletSvc.handle(req, res, url)) return;
     if (req.method !== "GET" && req.method !== "HEAD") return err(res, 405, "invalid_argument");
     if (url.pathname === "/yilbasi.pkpass") return servePass(req, res);
     return serveStatic(req, res, url);
@@ -280,5 +298,6 @@ export const server = http.createServer(async (req, res) => {
 
 if (process.argv[1] === fileURLToPath(import.meta.url)) {
   server.listen(PORT, () => console.log(`e-kart http://0.0.0.0:${PORT} (veri: ${STORE_FILE})`));
+  if (walletSvc) { walletSvc.tick(); setInterval(() => walletSvc.tick(), 30_000).unref(); }
   for (const sig of ["SIGTERM", "SIGINT"]) process.on(sig, () => { flush(); process.exit(0); });
 }

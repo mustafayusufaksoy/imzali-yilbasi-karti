@@ -28,10 +28,11 @@ export function walletConfig(dir) {
 }
 
 // Bilet metinleri. Tarihler REVEAL_AT'tan, saat dilimi SAAT_DILIMI'nden (varsayılan Europe/Istanbul).
-export function passJson(cfg, { url, revealAt, timeZone = "Europe/Istanbul" }) {
+// hediye/acik: canlı durum. webServiceURL + authenticationToken verilirse bilet güncellenebilir olur.
+export function passJson(cfg, { url, revealAt, timeZone = "Europe/Istanbul", hediye = 0, acik = false, webServiceURL, authenticationToken }) {
   const fmt = (ms, o) => new Intl.DateTimeFormat("tr-TR", { timeZone, ...o }).format(ms);
   const gece = revealAt - 60_000;
-  return {
+  const pass = {
     formatVersion: 1,
     passTypeIdentifier: cfg.passTypeIdentifier,
     teamIdentifier: cfg.teamIdentifier,
@@ -52,8 +53,11 @@ export function passJson(cfg, { url, revealAt, timeZone = "Europe/Istanbul" }) {
         { key: "kapi", label: "KAPI", value: fmt(gece, { hour: "2-digit", minute: "2-digit" }), textAlignment: "PKTextAlignmentRight" },
       ],
       auxiliaryFields: [
-        { key: "acilis", label: "NOTLARIN AÇILIŞI", value: `${fmt(revealAt, { day: "numeric", month: "long", year: "numeric" })} · ${fmt(revealAt, { hour: "2-digit", minute: "2-digit" })}` },
-        { key: "sahne", label: "SAHNE", value: "Ana salon", textAlignment: "PKTextAlignmentRight" },
+        // Açılışta değer değişir ve changeMessage kilit ekranında bildirim olarak çıkar.
+        { key: "acilis", label: "NOTLARIN AÇILIŞI", changeMessage: "İyi yıllar! Notlar %@",
+          value: acik ? "açıldı, kartı aç" : `${fmt(revealAt, { day: "numeric", month: "long", year: "numeric" })} · ${fmt(revealAt, { hour: "2-digit", minute: "2-digit" })}` },
+        // Hediye sayısı sessiz güncellenir (changeMessage yok): her imzada bildirim gelmesin.
+        { key: "hediye", label: "AĞAÇTAKİ HEDİYE", value: hediye, textAlignment: "PKTextAlignmentRight" },
       ],
       backFields: [
         { key: "kart", label: "Kart", value: url, attributedValue: `<a href="${url}">Kartı aç ve imzala</a>` },
@@ -61,6 +65,8 @@ export function passJson(cfg, { url, revealAt, timeZone = "Europe/Istanbul" }) {
       ],
     },
   };
+  if (webServiceURL && authenticationToken) Object.assign(pass, { webServiceURL, authenticationToken });
+  return pass;
 }
 
 function sign(cfg, manifest) {
