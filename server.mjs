@@ -5,6 +5,7 @@ import fs from "node:fs";
 import path from "node:path";
 import crypto from "node:crypto";
 import { fileURLToPath } from "node:url";
+import { walletConfig, buildPass } from "./wallet.mjs";
 
 const ROOT = path.dirname(fileURLToPath(import.meta.url));
 const PUBLIC = path.join(ROOT, "public");
@@ -24,6 +25,39 @@ const sealed = () => now() < REVEAL_AT;
 
 const STORE_FILE = path.join(DATA_DIR, "store.json");
 fs.mkdirSync(DATA_DIR, { recursive: true });
+
+// Apple Wallet bileti: sertifika WALLET_DIR'de varsa açık (wallet.mjs). Bilet içindeki adres
+// PUBLIC_URL'den, yoksa isteğin geldiği adresten alınır.
+const WALLET_DIR = process.env.WALLET_DIR || path.join(DATA_DIR, "wallet");
+let wallet = null;
+try { wallet = walletConfig(WALLET_DIR); } catch (e) { console.error("wallet kapalı:", e.message); }
+if (wallet) console.log(`wallet açık: ${wallet.passTypeIdentifier} (sertifika bitişi ${wallet.validTo})`);
+const passCache = new Map();
+function cardUrl(req) {
+  if (process.env.PUBLIC_URL) return process.env.PUBLIC_URL.replace(/\/+$/, "") + "/";
+  const proto = String(req.headers["x-forwarded-proto"] || "http").split(",")[0].trim();
+  const host = String(req.headers["x-forwarded-host"] || req.headers.host || "localhost").split(",")[0].trim();
+  if (!/^[a-z0-9.:\-\[\]]+$/i.test(host) || !/^https?$/.test(proto)) return null;
+  return `${proto}://${host}/`;
+}
+function servePass(req, res) {
+  if (!wallet) return err(res, 404, "not_found");
+  const url = cardUrl(req);
+  if (!url) return err(res, 400, "invalid_argument");
+  let buf = passCache.get(url);
+  if (!buf) {
+    buf = buildPass(wallet, path.join(ROOT, "wallet"), { url, revealAt: REVEAL_AT, timeZone: process.env.SAAT_DILIMI || "Europe/Istanbul" });
+    if (passCache.size > 20) passCache.clear();
+    passCache.set(url, buf);
+  }
+  res.writeHead(200, {
+    "content-type": "application/vnd.apple.pkpass",
+    "content-disposition": 'attachment; filename="yilbasi.pkpass"',
+    "content-length": buf.length,
+    "cache-control": "no-cache",
+  });
+  res.end(req.method === "HEAD" ? undefined : buf);
+}
 
 function emptyStore() {
   return { version: 0, sessions: {}, docs: {} };
@@ -125,7 +159,7 @@ async function handleApi(req, res, url) {
   const a = auth(req);
   // Oturumu doğrulanmış (key'i kayıtlı özetle eşleşen) kullanıcı
   const verified = a.uid && !a.bad && !a.isNew ? a.uid : null;
-  if (url.pathname === "/api/me") return send(res, 200, { admin: a.admin, sealed: sealed(), revealAt: REVEAL_AT });
+  if (url.pathname === "/api/me") return send(res, 200, { admin: a.admin, sealed: sealed(), revealAt: REVEAL_AT, wallet: !!wallet });
 
   if (url.pathname === "/api/collection" && req.method === "GET") {
     if (url.searchParams.get("name") !== "notes") return err(res, 400, "invalid_argument");
@@ -228,6 +262,7 @@ export const server = http.createServer(async (req, res) => {
     if (url.pathname === "/health") return send(res, 200, { ok: true, notes: noteCount(), sealed: sealed() });
     if (url.pathname.startsWith("/api/")) return await handleApi(req, res, url);
     if (req.method !== "GET" && req.method !== "HEAD") return err(res, 405, "invalid_argument");
+    if (url.pathname === "/yilbasi.pkpass") return servePass(req, res);
     return serveStatic(req, res, url);
   } catch (e) {
     console.error(e);

@@ -71,17 +71,23 @@ async function shot(name, { width, height, scale, mobile, open }) {
     await waitFor(`!document.getElementById("b-sign").hidden && !document.getElementById("b-sign").disabled`);
     await sleep(4000);
   }
-  const { data } = await cdp("Page.captureScreenshot", { format: "jpeg", quality: 82 });
-  fs.writeFileSync(path.join(OUT, name), Buffer.from(data, "base64"));
+  const png = name.endsWith(".png");
+  const { data } = await cdp("Page.captureScreenshot", png ? { format: "png" } : { format: "jpeg", quality: 82 });
+  fs.writeFileSync(path.isAbsolute(name) ? name : path.join(OUT, name), Buffer.from(data, "base64"));
   console.log("yazıldı:", name);
 }
 
 try {
   fs.mkdirSync(OUT, { recursive: true });
   await cdp("Page.enable");
+  if (process.env.WALLET_KAYNAK) {
+    // Wallet bileti görselleri için yüksek çözünürlüklü sahne (scripts/wallet-gorselleri.py kırpar).
+    await shot(path.resolve(process.env.WALLET_KAYNAK), { width: 1280, height: 800, scale: 3, mobile: false, open: true });
+  } else {
   await shot("telefon-kapak.jpg", { width: 390, height: 780, scale: 2, mobile: true, open: false });
   await shot("telefon-sahne.jpg", { width: 390, height: 780, scale: 2, mobile: true, open: true });
   await shot("masaustu-sahne.jpg", { width: 1280, height: 800, scale: 1, mobile: false, open: true });
+  }
 } finally {
   ws.close();
   await new Promise((r) => { chrome.once("exit", r); chrome.kill(); });

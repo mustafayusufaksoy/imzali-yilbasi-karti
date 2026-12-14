@@ -113,3 +113,9 @@ test("dizin dışı dosya verilmez", async () => {
   const r = await fetch(`${base}/..%2fserver.mjs`);
   assert.equal(r.status, 404);
 });
+
+test("wallet sertifikası yokken bilet ucu 404, /api/me wallet:false", async () => {
+  const me = await (await fetch(base + "/api/me")).json();
+  assert.equal(me.wallet, false);
+  assert.equal((await fetch(base + "/yilbasi.pkpass")).status, 404);
+});

@@ -212,6 +212,25 @@
   let mePromise = null;
   const me = () => (mePromise ||= api("GET", "/api/me").catch(() => ({ admin: false })));
 
+  // Apple Wallet bileti: sunucuda sertifika varsa ve cihaz Apple ise düğmelerin üstünde görünür.
+  async function walletButton() {
+    const apple = /iPhone|iPad|Macintosh/.test(navigator.userAgent);
+    const dock = document.getElementById("dock"), btns = dock && dock.querySelector(".btns");
+    if (!apple || !btns || !(await me()).wallet) return;
+    const a = document.createElement("a");
+    a.href = "/yilbasi.pkpass";
+    a.id = "wallet";
+    a.style.cssText = "display:inline-flex;align-items:center;gap:8px;padding:9px 16px;border-radius:10px;background:#000;color:#fff;border:1px solid #a6a6a6;font:600 14px/1 -apple-system,system-ui,sans-serif;text-decoration:none;box-shadow:0 4px 18px rgba(0,0,0,.35)";
+    a.innerHTML = '<svg width="22" height="16" viewBox="0 0 22 16" aria-hidden="true"><rect x="1" y="1" width="20" height="14" rx="3" fill="#fff"/><rect x="1" y="3" width="20" height="3" fill="#ff9f0a"/><rect x="1" y="6" width="20" height="3" fill="#34c759"/><rect x="1" y="9" width="20" height="3" fill="#0a84ff"/></svg><span>Apple Cüzdan\u2019a ekle</span>';
+    dock.insertBefore(a, btns);
+    const top = document.getElementById("top");
+    const sync = () => { a.hidden = top.classList.contains("signing"); a.style.display = a.hidden ? "none" : "inline-flex"; };
+    new MutationObserver(sync).observe(top, { attributes: true, attributeFilter: ["class"] });
+    sync();
+  }
+  if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", walletButton);
+  else walletButton();
+
   const user = {
     async id() { return session().uid; },
     async can(cap) { return cap === "data.write"; },

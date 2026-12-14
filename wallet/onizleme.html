@@ -1,0 +1,36 @@
+<!doctype html><html lang="tr"><head><meta charset="utf-8">
+<style>
+body{margin:0;background:#e9e9ee;font-family:-apple-system,"SF Pro Text","Helvetica Neue",sans-serif;display:flex;gap:40px;justify-content:center;padding:36px 30px}
+.col{display:flex;flex-direction:column;align-items:center;gap:12px}
+.t{font:600 15px -apple-system,sans-serif;color:#333}
+.pass{width:340px;border-radius:14px;overflow:hidden;box-shadow:0 12px 34px rgba(0,0,0,.28);position:relative}
+.pass:before,.pass:after{content:"";position:absolute;top:52px;width:22px;height:22px;border-radius:50%;background:#e9e9ee;z-index:2}
+.pass:before{left:50%;margin-left:-11px;top:-11px}
+.pass:after{display:none}
+.top{display:flex;justify-content:space-between;align-items:center;padding:12px 14px 10px}
+.top img{height:32px}
+.f .l{font-size:10px;font-weight:600;letter-spacing:.06em;text-transform:uppercase;color:var(--lab)}
+.f .v{font-size:17px;color:var(--fg)}
+.top .f{text-align:right}
+.strip{width:100%;display:block}
+.row{display:flex;justify-content:space-between;padding:10px 14px 0}
+.row .f .v{font-size:15px}
+.row .f:last-child{text-align:right}
+.qr{margin:18px auto 16px;width:150px;background:#fff;border-radius:8px;padding:10px;text-align:center}
+.qr svg{width:130px;height:130px;display:block;margin:0 auto}
+.qr span{display:block;font-size:11px;color:#333;margin-top:4px}
+</style></head><body>
+<script>
+const qr='<svg viewBox="0 0 25 25" shape-rendering="crispEdges">'+(()=>{let s="",r=7;const box=(x,y)=>`<rect x="${x}" y="${y}" width="7" height="7" fill="#000"/><rect x="${x+1}" y="${y+1}" width="5" height="5" fill="#fff"/><rect x="${x+2}" y="${y+2}" width="3" height="3" fill="#000"/>`;s+=box(0,0)+box(18,0)+box(0,18);let seed=7;for(let y=0;y<25;y++)for(let x=0;x<25;x++){if((x<8&&y<8)||(x>16&&y<8)||(x<8&&y>16))continue;seed=(seed*9301+49297)%233280;if(seed/233280>.52)s+=`<rect x="${x}" y="${y}" width="1" height="1" fill="#000"/>`}return s})()+'</svg>';
+const v=[
+ {ad:"Kırmızı perde",bg:"rgb(150,24,44)",fg:"rgb(255,244,226)",lab:"rgb(246,205,110)"},
+ {ad:"Gece mavisi",bg:"rgb(30,26,74)",fg:"rgb(246,234,208)",lab:"rgb(233,196,106)"},
+ {ad:"Çam yeşili",bg:"rgb(18,84,60)",fg:"rgb(250,242,222)",lab:"rgb(244,207,114)"}];
+for(const c of v)document.write(`<div class="col"><div class="t">${c.ad}</div>
+<div class="pass" style="background:${c.bg};--fg:${c.fg};--lab:${c.lab}">
+<div class="top"><img src="logo@3x.png"><div class="f"><div class="l">Gece</div><div class="v">31 Ara</div></div></div>
+<img class="strip" src="strip@3x.png">
+<div class="row"><div class="f"><div class="l">Konuk</div><div class="v">Onur Konuğu</div></div><div class="f"><div class="l">Kapı</div><div class="v">23:59</div></div></div>
+<div class="row"><div class="f"><div class="l">Notların açılışı</div><div class="v">1 Ocak 2027 · 00:00</div></div><div class="f"><div class="l">Sahne</div><div class="v">Ana salon</div></div></div>
+<div class="qr">${qr}<span>Kartı aç ve imzala</span></div></div></div>`);
+</script></body></html>
