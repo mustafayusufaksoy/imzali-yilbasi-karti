@@ -9,5 +9,6 @@ python3 scripts/yilbasi-metinleri.py public/app.js
 python3 scripts/turkce-arayuz.py public/app.js
 python3 scripts/telefon-performans.py public/app.js
 python3 scripts/sahne-yilbasi.py public/app.js
+python3 scripts/surukleme.py public/app.js
 python3 scripts/turkce-sayfa.py public/index.html
 ./scripts/surum-damgala.sh

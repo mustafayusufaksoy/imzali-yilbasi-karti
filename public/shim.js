@@ -231,6 +231,95 @@
   if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", walletButton);
   else walletButton();
 
+  // Müzik kutusu: "Jingle Bells" (J. L. Pierpont, 1857; kamu malı) tarayıcıda sentezlenir,
+  // ses dosyası yok. Tarayıcılar sesi ancak bir dokunuştan sonra açtığı için ilk dokunuşta
+  // başlar; üstteki düğme kapatır, tercih bu cihazda hatırlanır.
+  const MELODI = [
+    [71,1],[71,1],[71,2],[71,1],[71,1],[71,2],[71,1],[74,1],[67,1.5],[69,.5],[71,4],
+    [72,1],[72,1],[72,1.5],[72,.5],[72,1],[71,1],[71,1],[71,.5],[71,.5],[71,1],[69,1],[69,1],[71,1],[69,2],[74,2],
+    [71,1],[71,1],[71,2],[71,1],[71,1],[71,2],[71,1],[74,1],[67,1.5],[69,.5],[71,4],
+    [72,1],[72,1],[72,1.5],[72,.5],[72,1],[71,1],[71,1],[71,.5],[71,.5],[74,1],[74,1],[72,1],[69,1],[67,4],
+  ];
+  const BAS = [[43,48],[43,50],[43,47],[43,50],[48,52],[43,47],[45,50],[50,54],[43,48],[43,50],[43,47],[43,50],[48,52],[43,47],[50,54],[43,43]];
+  const VURUS = 60 / 132, ARA = 4; // 132 bpm, döngüler arası 4 vuruş sessizlik
+  function muzikKutusu() {
+    let ctx = null, ana = null, zaman = 0, sira = 0, saat = null;
+    const hz = (m) => 440 * Math.pow(2, (m - 69) / 12);
+    function nota(m, t, guc, uzun) {
+      for (const [k, g] of [[1, 1], [2, .18], [4.2, .07]]) {
+        const o = ctx.createOscillator(), v = ctx.createGain();
+        o.type = "sine"; o.frequency.value = hz(m) * k;
+        v.gain.setValueAtTime(0, t);
+        v.gain.linearRampToValueAtTime(guc * g, t + .004);
+        v.gain.exponentialRampToValueAtTime(.0001, t + uzun / k ** .5);
+        o.connect(v).connect(ana); o.start(t); o.stop(t + uzun + .05);
+      }
+    }
+    function planla() {
+      while (zaman < ctx.currentTime + .4) {
+        if (sira === 0) {
+          // döngünün başında bas: her ölçünün 1. ve 3. vuruşu
+          BAS.forEach(([a, b], i) => { nota(a, zaman + i * 4 * VURUS, .16, 1.6); nota(b, zaman + (i * 4 + 2) * VURUS, .1, 1.2); });
+        }
+        const [m, b] = MELODI[sira];
+        nota(m + 12, zaman, .22, 1.4);
+        zaman += b * VURUS;
+        if (++sira === MELODI.length) { sira = 0; zaman += ARA * VURUS; }
+      }
+    }
+    return {
+      get acik() { return !!saat; },
+      baslat() {
+        if (!ctx) {
+          try { if (navigator.audioSession) navigator.audioSession.type = "playback"; } catch {}
+          ctx = new (window.AudioContext || window.webkitAudioContext)();
+          ana = ctx.createGain(); ana.gain.value = .5;
+          const yanki = ctx.createDelay(), geri = ctx.createGain(), yumusak = ctx.createBiquadFilter();
+          yanki.delayTime.value = .23; geri.gain.value = .28; yumusak.frequency.value = 2400;
+          ana.connect(ctx.destination); ana.connect(yanki); yanki.connect(yumusak).connect(geri).connect(yanki); geri.connect(ctx.destination);
+        }
+        ctx.resume();
+        if (saat) return;
+        zaman = ctx.currentTime + .15; sira = 0;
+        saat = setInterval(planla, 100); planla();
+      },
+      durdur() {
+        clearInterval(saat); saat = null;
+        if (ctx) { ana.gain.setTargetAtTime(0, ctx.currentTime, .05); const a = ana; setTimeout(() => { ctx.suspend(); a.gain.value = .5; }, 300); }
+      },
+      uyut(e) { if (!ctx || !saat) return; e ? ctx.suspend() : ctx.resume(); },
+    };
+  }
+  function muzikDugmesi() {
+    const top = document.getElementById("top"), how = document.getElementById("how");
+    if (!top || !how || !(window.AudioContext || window.webkitAudioContext)) return;
+    const mk = muzikKutusu();
+    const KAPALI = "yilbasi.muzik.kapali";
+    const b = document.createElement("button");
+    b.id = "muzik"; b.className = "pill"; b.type = "button";
+    b.style.cssText = "margin-left:auto;padding:8px;display:inline-grid;place-items:center";
+    const ikon = (on) => `<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 18V5l12-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="18" cy="16" r="3"/>${on ? "" : '<path d="M3 3l18 18"/>'}</svg>`;
+    const ciz = () => { b.innerHTML = ikon(mk.acik); b.setAttribute("aria-label", mk.acik ? "Müziği kapat" : "Müziği aç"); b.setAttribute("aria-pressed", String(mk.acik)); };
+    b.addEventListener("click", (e) => {
+      e.stopPropagation();
+      if (mk.acik) { mk.durdur(); localStorage.setItem(KAPALI, "1"); }
+      else { mk.baslat(); localStorage.removeItem(KAPALI); }
+      ciz();
+    });
+    top.insertBefore(b, how);
+    ciz();
+    // iOS sesi dokunuşun bittiği anda açıyor (pointerup), basıldığı anda değil.
+    const ilk = (e) => {
+      if (e.target.closest && e.target.closest("#muzik")) return;
+      removeEventListener("pointerup", ilk, true);
+      if (localStorage.getItem(KAPALI) !== "1" && !mk.acik) { mk.baslat(); ciz(); }
+    };
+    addEventListener("pointerup", ilk, true);
+    document.addEventListener("visibilitychange", () => mk.uyut(document.hidden));
+  }
+  if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", muzikDugmesi);
+  else muzikDugmesi();
+
   const user = {
     async id() { return session().uid; },
     async can(cap) { return cap === "data.write"; },
